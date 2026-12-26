@@ -19,7 +19,7 @@ npm run dev
 
 ## Deploy
 
-Import the repo in Vercel. One-phone games work immediately. For two-phone games, open the project's **Storage** tab, create an **Upstash for Redis** database (the free plan is plenty), connect it to the project, and redeploy. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you. Games are kept for 90 days after the last move.
+Import the repo in Vercel. One-phone games work immediately. For two-phone games, open the project's **Storage** tab, create a Redis database (a free plan is plenty), connect it to the project with the prefix `CRIBBAGE_STORAGE`, and redeploy. The app reads `CRIBBAGE_STORAGE_REDIS_URL`, or plain `REDIS_URL`. Games are kept for 90 days after the last move.
 
 ## Layout
 

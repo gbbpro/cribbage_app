@@ -1,3 +1,4 @@
+import { createClient } from "redis";
 import type { Game } from "./engine";
 
 export type Room = {
@@ -7,8 +8,7 @@ export type Room = {
   game: Game | null;
 };
 
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const URL_ = process.env.CRIBBAGE_STORAGE_REDIS_URL || process.env.REDIS_URL;
 const TTL = 60 * 60 * 24 * 90;
 
 export class StoreMissing extends Error {}
@@ -18,17 +18,24 @@ export class StoreMissing extends Error {}
 const memory: Map<string, string> = ((globalThis as Record<string, unknown>).__rooms ??= new Map()) as Map<string, string>;
 const useMemory = !URL_ && !process.env.VERCEL;
 
+const connect = (url: string) => {
+  const client = createClient({ url, socket: { connectTimeout: 5000 } });
+  // Without a listener, a dropped idle connection would crash the process.
+  // The client reconnects by itself.
+  client.on("error", (e) => console.error("Redis:", e.message));
+  return client.connect();
+};
+
+// One connection per server instance, shared by its requests.
+let connection: ReturnType<typeof connect> | undefined;
+
 async function redis(cmd: (string | number)[]): Promise<unknown> {
-  if (!URL_ || !TOKEN) throw new StoreMissing();
-  const res = await fetch(URL_, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${TOKEN}` },
-    body: JSON.stringify(cmd),
-    cache: "no-store",
+  if (!URL_) throw new StoreMissing();
+  connection ??= connect(URL_).catch((e) => {
+    connection = undefined; // try afresh on the next request
+    throw e;
   });
-  const body = (await res.json()) as { result?: unknown; error?: string };
-  if (!res.ok || body.error) throw new Error(`Redis: ${body.error ?? res.status}`);
-  return body.result;
+  return (await connection).sendCommand(cmd.map(String));
 }
 
 const key = (code: string) => `cribbage:${code}`;
