@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { actors, canPlay, currentSeries, HIDDEN, other, pegged, seriesCount, toCount, type Action, type Card, type Game, type Seat } from "@/lib/engine";
 import Board from "./Board";
+import Hand from "./Hand";
 import PlayingCard from "./PlayingCard";
 
 type Props = {
@@ -20,7 +21,14 @@ type Props = {
 export default function Table({ game: g, me, act, busy, error, shared, covered, onUncover }: Props) {
   const [picked, setPicked] = useState<Card[]>([]);
   const them = other(me);
-  const mine = g.hands[me];
+  // The order cards were dragged into. Covers both hands when one phone is shared.
+  const [order, setOrder] = useState<Card[]>([]);
+  const dealt = g.phase === "discard" || g.phase === "play";
+  useEffect(() => {
+    if (!dealt) setOrder([]);
+  }, [dealt]);
+  const place = (c: Card) => (order.includes(c) ? order.indexOf(c) : 99);
+  const mine = [...g.hands[me]].sort((a, b) => place(a) - place(b));
   const myMove = actors(g).includes(me);
   // Ignore picks that no longer apply, such as cards already played.
   const sel = picked.filter((c) => mine.includes(c));
@@ -85,7 +93,7 @@ export default function Table({ game: g, me, act, busy, error, shared, covered, 
         </div>
       </section>
 
-      <Events g={g} />
+      {discarding && !g.log.length && !covered ? <p className="events hint">Drag cards to rearrange them.</p> : <Events g={g} />}
 
       <section className="hand-area">
         {covered ? (
@@ -96,14 +104,14 @@ export default function Table({ game: g, me, act, busy, error, shared, covered, 
         ) : (
           <>
             <p className="prompt" aria-live="polite">{prompt}</p>
-            <div className={`hand n${mine.length}`}>
-              {mine.map((c) => {
+            <Hand cards={mine} onReorder={(cards) => setOrder([...cards, ...order.filter((c) => !cards.includes(c))])}>
+              {(c) => {
                 const blocked = !discarding && !canPlay(g, me, c);
                 return (
-                  <PlayingCard key={c} card={c} onClick={() => tap(c)} raised={sel.includes(c)} dim={blocked} disabled={!myMove || blocked || busy} />
+                  <PlayingCard card={c} onClick={() => tap(c)} raised={sel.includes(c)} dim={blocked} disabled={!myMove || blocked || busy} />
                 );
-              })}
-            </div>
+              }}
+            </Hand>
             <button
               type="button"
               className="primary"
