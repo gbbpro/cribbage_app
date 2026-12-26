@@ -14,7 +14,7 @@ test("the computer finishes games using only its own view, and beats careless pl
   const games = 60;
   let wins = 0;
   for (let n = 0; n < games; n++) {
-    let g = newGame(["Careless", "Computer"]);
+    let g: Game = { ...newGame(["Careless", "Computer"]), manual: n % 2 === 0 };
     while (g.phase !== "over") {
       const seat = actors(g)[0];
       g = applyAction(g, seat, seat === 1 ? chooseAction(viewFor(g, 1), 1)! : randomAction(g));

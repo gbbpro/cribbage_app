@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { actors, canPlay, currentSeries, other, seriesCount, type Action, type Card, type Game, type Seat } from "@/lib/engine";
+import { actors, canPlay, currentSeries, HIDDEN, other, pegged, seriesCount, toCount, type Action, type Card, type Game, type Seat } from "@/lib/engine";
 import Board from "./Board";
 import PlayingCard from "./PlayingCard";
 
@@ -165,6 +165,9 @@ function Cut({ g, me, act, busy, error, shared }: PanelProps) {
 function Count({ g, me, act, busy, error, shared }: PanelProps) {
   const over = g.phase === "over";
   const waiting = !shared && g.ready[me];
+  const next = toCount(g);
+  const myCount = next?.seat === me;
+  const [tally, setTally] = useState(0);
   let headline = "Count the hands";
   let detail = "";
   if (over) {
@@ -189,22 +192,55 @@ function Count({ g, me, act, busy, error, shared }: PanelProps) {
                 {g.names[h.seat]}
                 {h.crib ? "’s crib" : ""}
               </h2>
-              <b>{h.counted ? h.pts : "Not counted"}</b>
+              <b>{h.counted ? pegged(h) : over ? "Not counted" : ""}</b>
             </header>
             <div className="shown">
-              {h.cards.map((c) => (
-                <PlayingCard key={c} card={c} />
+              {(h.crib && h.claim === null && h !== next && !over ? h.cards.map(() => HIDDEN) : h.cards).map((c, i) => (
+                <PlayingCard key={c < 0 ? `x${i}` : c} card={c} />
               ))}
               <span className="plus" aria-hidden="true">+</span>
               <PlayingCard card={g.starter!} />
             </div>
-            <p className="lines">
-              {h.lines.length ? h.lines.map((l) => <span key={l.label}>{l.label} <b className="pts">+{l.pts}</b></span>) : <span>No points</span>}
-            </p>
+            {h.claim === null && !over ? (
+              h !== next ? null : myCount ? (
+                <div className="tally">
+                  <p>
+                    {shared ? `${g.names[me]}, count` : "Count"} {h.crib ? "the crib" : "your hand"}
+                    <output>{tally}</output>
+                  </p>
+                  <div>
+                    {[-1, 1, 2, 3, 4, 5].map((n) => (
+                      <button key={n} type="button" disabled={busy} onClick={() => setTally(Math.max(0, Math.min(29, tally + n)))} aria-label={n < 0 ? "Take off 1" : `Add ${n}`}>
+                        {n < 0 ? "-1" : `+${n}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="lines">{g.names[h.seat]} is counting</p>
+              )
+            ) : (
+              <>
+                {typeof h.claim === "number" && h.claim !== h.pts && (
+                  <p>{h.claim < h.pts ? `Counted ${h.claim}, missed ${h.pts - h.claim}` : `Counted ${h.claim}, but it’s worth ${h.pts}`}</p>
+                )}
+                <p className="lines">
+                  {h.lines.length ? h.lines.map((l) => <span key={l.label}>{l.label} <b className="pts">+{l.pts}</b></span>) : <span>No points</span>}
+                </p>
+              </>
+            )}
           </article>
         ))}
-        <button type="button" className="primary sticky" disabled={waiting || busy} onClick={() => act({ type: "ready" })}>
-          {waiting ? `Waiting for ${g.names[other(me)]}` : over ? "Play again" : shared ? `${g.names[nextDealer]} deals next` : "Next deal"}
+        <button
+          type="button"
+          className="primary sticky"
+          disabled={waiting || busy || (!!next && !myCount)}
+          onClick={() => {
+            act(next ? { type: "count", pts: tally } : { type: "ready" });
+            setTally(0);
+          }}
+        >
+          {next ? (myCount ? `Peg ${tally}` : `Waiting for ${g.names[next.seat]}`) : waiting ? `Waiting for ${g.names[other(me)]}` : over ? "Play again" : shared ? `${g.names[nextDealer]} deals next` : "Next deal"}
         </button>
         {error && <p className="error" role="alert">{error}</p>}
       </section>

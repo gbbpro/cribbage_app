@@ -18,6 +18,8 @@ export type ShownHand = {
   pts: number;
   /** False when the game was already won before this hand was counted. */
   counted: boolean;
+  /** Counting by hand: what the player said, or null until they say it. */
+  claim?: number | null;
 };
 
 export type Game = {
@@ -43,6 +45,8 @@ export type Game = {
   winner: Seat | null;
   log: LogEntry[];
   nextLogId: number;
+  /** Players count their own hands. Missing on games saved before this existed. */
+  manual?: boolean;
 };
 
 export type Action =
@@ -50,7 +54,9 @@ export type Action =
   | { type: "deal" }
   | { type: "discard"; cards: Card[] }
   | { type: "play"; card: Card }
-  | { type: "ready" };
+  | { type: "ready" }
+  | { type: "count"; pts: number }
+  | { type: "manual"; on: boolean };
 
 export class RuleError extends Error {}
 
@@ -284,11 +290,21 @@ function showHands(g: Game) {
   for (const [seat, crib] of order) {
     const cards = crib ? g.crib : g.kept[seat];
     const lines = scoreHand(cards, starter, crib);
+    if (g.manual) {
+      g.shown.push({ seat, crib, cards: [...cards], lines, pts: total(lines), counted: false, claim: null });
+      continue;
+    }
     const counted = g.winner === null;
     g.shown.push({ seat, crib, cards: [...cards], lines, pts: total(lines), counted });
     peg(g, seat, total(lines));
   }
 }
+
+/** The hand waiting for its owner to count it, if any. */
+export const toCount = (g: Game): ShownHand | undefined => (g.phase === "show" ? g.shown.find((h) => h.claim === null) : undefined);
+
+/** Points actually pegged: missed points are lost, extra ones don't count. */
+export const pegged = (h: ShownHand) => Math.min(h.pts, h.claim ?? h.pts);
 
 /** Seats that can act now. */
 export function actors(g: Game): Seat[] {
@@ -300,13 +316,23 @@ export function actors(g: Game): Seat[] {
       return ([other(g.dealer), g.dealer] as Seat[]).filter((s) => g.hands[s].length === 6);
     case "play":
       return [g.turn];
-    default:
-      return ([0, 1] as Seat[]).filter((s) => !g.ready[s]);
+    default: {
+      const next = toCount(g);
+      return next ? [next.seat] : ([0, 1] as Seat[]).filter((s) => !g.ready[s]);
+    }
   }
 }
 
 export function applyAction(prev: Game, seat: Seat, action: Action): Game {
   const g = structuredClone(prev);
+  // A shared setting, so either player can change it at any time. It applies
+  // from the next time hands are counted.
+  if (action.type === "manual") {
+    if (typeof action.on !== "boolean") throw new RuleError("You can't do that right now.");
+    if (action.on !== !!g.manual) note(g, seat, action.on ? "turned on counting by hand" : "turned off counting by hand");
+    g.manual = action.on;
+    return g;
+  }
   if (!actors(g).includes(seat)) throw new RuleError("It's not your turn.");
   const bothCut = g.cuts[0] !== null && g.cuts[1] !== null;
 
@@ -334,7 +360,14 @@ export function applyAction(prev: Game, seat: Seat, action: Action): Game {
     if (g.crib.length === 4) turnUpStarter(g);
   } else if (action.type === "play" && g.phase === "play") {
     playCard(g, seat, action.card);
-  } else if (action.type === "ready" && (g.phase === "show" || g.phase === "over")) {
+  } else if (action.type === "count" && toCount(g)) {
+    const { pts } = action;
+    if (!Number.isInteger(pts) || pts < 0 || pts > 29) throw new RuleError("A hand is worth 0 to 29.");
+    const h = toCount(g)!;
+    h.claim = pts;
+    h.counted = true;
+    peg(g, seat, pegged(h));
+  } else if (action.type === "ready" && !toCount(g) && (g.phase === "show" || g.phase === "over")) {
     g.ready[seat] = true;
     if (g.ready[0] && g.ready[1]) {
       if (g.phase === "over") {
@@ -363,5 +396,14 @@ export function viewFor(g: Game, seat: Seat): Game {
   v.hands[opp] = hide(v.hands[opp]);
   v.kept[opp] = hide(v.kept[opp]);
   v.crib = hide(v.crib);
+  // Don't give away the answer, or turn the crib over, before it's counted.
+  const next = toCount(v);
+  if (next)
+    for (const h of v.shown)
+      if (h.claim === null) {
+        h.lines = [];
+        h.pts = 0;
+        if (h !== next && h.crib) h.cards = hide(h.cards);
+      }
   return v;
 }

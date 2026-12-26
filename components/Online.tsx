@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { actors, type Action } from "@/lib/engine";
 import { api, ApiError, device, type SavedRoom } from "@/lib/device";
 import type { RoomView } from "@/lib/rooms";
+import Footer from "./Footer";
 import Table from "./Table";
 
 export default function Online({ code }: { code: string }) {
@@ -170,10 +171,9 @@ export default function Online({ code }: { code: string }) {
   return (
     <>
       <Table game={game} me={room.seat} act={act} busy={busy} error={offline ? "No connection. Reconnecting." : error} />
-      <nav className="footer">
-        <a href="/">Home</a>
+      <Footer game={game} act={act} busy={busy}>
         <span>Game {code}</span>
-      </nav>
+      </Footer>
     </>
   );
 }

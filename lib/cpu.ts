@@ -1,4 +1,4 @@
-import { actors, canPlay, currentSeries, other, rankOf, scoreHand, scorePlay, seriesCount, valueOf, type Action, type Card, type Game, type Seat } from "./engine.ts";
+import { actors, canPlay, currentSeries, other, rankOf, scoreHand, scorePlay, seriesCount, toCount, valueOf, type Action, type Card, type Game, type Seat } from "./engine.ts";
 
 // The computer player. Always pass it viewFor(game, seat), never the full
 // game, so it can only reason about cards a person in its seat could see.
@@ -72,7 +72,9 @@ export function chooseAction(g: Game, seat: Seat): Action | null {
       return { type: "discard", cards: chooseDiscard(g, seat) };
     case "play":
       return { type: "play", card: choosePlay(g, seat) };
-    default:
-      return { type: "ready" };
+    default: {
+      const h = toCount(g);
+      return h ? { type: "count", pts: points(scoreHand(h.cards, g.starter!, h.crib)) } : { type: "ready" };
+    }
   }
 }

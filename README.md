@@ -8,6 +8,8 @@ Two-player cribbage, first to 121, for when nobody packed the cards. Built with 
 
 The app deals, pegs, calls go, and counts hands and the crib. Low cut deals first, the loser of each game deals the next, and games won are kept.
 
+Switch on **Count our own** at the bottom of any game to count hands and the crib yourselves. You peg what you count: missed points are lost, and extra ones don't count. Points during play are still pegged for you.
+
 ## Run it
 
 ```bash

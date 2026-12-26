@@ -144,3 +144,44 @@ test("500 random games finish and stay consistent", () => {
     assert.deepEqual(g.scores, [0, 0]);
   }
 });
+
+const manualGame = (extra: Partial<Game> = {}) =>
+  applyAction(rig("3S", "", { manual: true, kept: [cs("7S 8H 2D 4C"), cs("5S 5H 5D JC")], ...extra }), 0, { type: "play", card: c("3S") });
+
+test("counting by hand goes in order, and pegs no more than the hand is worth", () => {
+  let g = manualGame(); // last card pegs 1
+  assert.deepEqual(actors(g), [0]);
+  assert.throws(() => applyAction(g, 1, { type: "count", pts: 1 }), RuleError);
+  assert.throws(() => applyAction(g, 0, { type: "ready" }), RuleError);
+  for (const pts of [-1, 30, 1.5, "4" as never]) assert.throws(() => applyAction(g, 0, { type: "count", pts }), RuleError);
+  assert.ok(g.shown[0].pts > 2);
+  g = applyAction(g, 0, { type: "count", pts: 2 });
+  assert.equal(g.scores[0], 3, "missed points are lost");
+  g = applyAction(g, 1, { type: "count", pts: 29 });
+  assert.equal(g.scores[1], g.shown[1].pts, "extra points don't count");
+  assert.deepEqual(actors(g), [1]);
+  g = applyAction(g, 1, { type: "count", pts: 0 });
+  assert.deepEqual(actors(g), [0, 1]);
+  assert.throws(() => applyAction(g, 1, { type: "count", pts: 0 }), RuleError);
+});
+
+test("counting by hand never sends the answer or the crib early", () => {
+  const v = viewFor(manualGame(), 0);
+  assert.ok(v.shown.every((h) => h.pts === 0 && h.lines.length === 0));
+  assert.ok(v.shown[2].cards.every((x) => x === HIDDEN));
+  assert.ok(v.shown[0].cards.every((x) => x !== HIDDEN));
+});
+
+test("counting out by hand ends the game before the dealer counts", () => {
+  const g = applyAction(manualGame({ scores: [118, 120] }), 0, { type: "count", pts: 2 });
+  assert.equal(g.winner, 0);
+  assert.equal(g.phase, "over");
+  assert.deepEqual(g.scores, [121, 120]);
+});
+
+test("either player can switch counting at any time", () => {
+  const g = applyAction(rig("3S 4S", "5S"), 1, { type: "manual", on: true });
+  assert.equal(g.manual, true);
+  assert.equal(g.turn, 0);
+  assert.throws(() => applyAction(g, 0, { type: "manual", on: 1 } as never), RuleError);
+});

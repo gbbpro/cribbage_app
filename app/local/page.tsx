@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { actors, applyAction, newGame, type Action, type Game } from "@/lib/engine";
 import { device } from "@/lib/device";
+import Footer from "@/components/Footer";
 import Table from "@/components/Table";
 
 export default function Local() {
@@ -75,8 +76,7 @@ export default function Local() {
   return (
     <>
       <Table game={game} me={me} act={act} error={error} shared covered={shownTo !== me} onUncover={() => setShownTo(me)} />
-      <nav className="footer">
-        <a href="/">Home</a>
+      <Footer game={game} act={act}>
         <button
           type="button"
           onClick={() => {
@@ -88,7 +88,7 @@ export default function Local() {
         >
           Start over
         </button>
-      </nav>
+      </Footer>
     </>
   );
 }
