@@ -1,0 +1,213 @@
+"use client";
+import { useState } from "react";
+import { actors, canPlay, currentSeries, other, seriesCount, type Action, type Card, type Game, type Seat } from "@/lib/engine";
+import Board from "./Board";
+import PlayingCard from "./PlayingCard";
+
+type Props = {
+  game: Game;
+  /** Whose hand is at the bottom of the screen. */
+  me: Seat;
+  act: (a: Action) => void;
+  busy?: boolean;
+  error?: string | null;
+  /** One phone shared: cover the hand until the right person taps. */
+  shared?: boolean;
+  covered?: boolean;
+  onUncover?: () => void;
+};
+
+export default function Table({ game: g, me, act, busy, error, shared, covered, onUncover }: Props) {
+  const [picked, setPicked] = useState<Card[]>([]);
+  const them = other(me);
+  const mine = g.hands[me];
+  const myMove = actors(g).includes(me);
+  // Ignore picks that no longer apply, such as cards already played.
+  const sel = picked.filter((c) => mine.includes(c));
+  const their = `${g.names[them]}’s`;
+  const cribOwner = g.dealer === me && !shared ? "your" : `${g.names[g.dealer]}’s`;
+
+  const send = (a: Action) => {
+    setPicked([]);
+    act(a);
+  };
+  const tap = (c: Card) => {
+    if (g.phase === "play") setPicked(sel.includes(c) ? [] : [c]);
+    else setPicked(sel.includes(c) ? sel.filter((x) => x !== c) : [...sel, c].slice(-2));
+  };
+
+  if (g.phase === "cut") return <Cut {...{ g, me, act: send, busy, error, shared }} />;
+  if (g.phase === "show" || g.phase === "over") return <Count {...{ g, me, act: send, busy, error, shared }} />;
+
+  const discarding = g.phase === "discard";
+  const series = currentSeries(g);
+  const count = seriesCount(series);
+  const need = discarding ? 2 : 1;
+
+  let prompt: string;
+  if (covered) prompt = "";
+  else if (!myMove) prompt = discarding ? `Waiting for ${g.names[them]} to discard` : `${their} turn`;
+  else if (discarding) prompt = `Pick two for ${cribOwner} crib`;
+  else prompt = shared ? `${g.names[me]}, play a card` : "Your turn, play a card";
+
+  return (
+    <main className="table">
+      <Board game={g} />
+
+      <section className="opponent" aria-label={`${their} hand`}>
+        <span>{g.names[them]}</span>
+        <div className="mini">
+          {g.hands[them].map((_, i) => (
+            <PlayingCard key={i} card={-1} />
+          ))}
+          {g.hands[them].length === 0 && <em>no cards left</em>}
+        </div>
+      </section>
+
+      <section className="felt">
+        <div className="starter">
+          {g.starter === null ? <span className="card back" role="img" aria-label="Deck" /> : <PlayingCard card={g.starter} />}
+          <small>{g.starter === null ? "Deck" : "Starter"}</small>
+        </div>
+        <div className="played">
+          <div className="pile">
+            {g.pile.map((p, i) => (
+              <div key={p.card} className={`laid s${p.seat}`} style={{ zIndex: i }}>
+                <PlayingCard card={p.card} dim={i < g.seriesStart} />
+              </div>
+            ))}
+            {!g.pile.length && !discarding && <em>{g.names[g.turn]} leads</em>}
+          </div>
+        </div>
+        <div className="count">
+          <b>{discarding ? "–" : count}</b>
+          <small>Count</small>
+        </div>
+      </section>
+
+      <Events g={g} />
+
+      <section className="hand-area">
+        {covered ? (
+          <button type="button" className="cover" onClick={onUncover}>
+            <strong>{g.names[me]}’s turn</strong>
+            Tap to see your cards
+          </button>
+        ) : (
+          <>
+            <p className="prompt" aria-live="polite">{prompt}</p>
+            <div className={`hand n${mine.length}`}>
+              {mine.map((c) => {
+                const blocked = !discarding && !canPlay(g, me, c);
+                return (
+                  <PlayingCard key={c} card={c} onClick={() => tap(c)} raised={sel.includes(c)} dim={blocked} disabled={!myMove || blocked || busy} />
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="primary"
+              disabled={!myMove || sel.length !== need || busy}
+              onClick={() => send(discarding ? { type: "discard", cards: sel } : { type: "play", card: sel[0] })}
+            >
+              {discarding ? "Put in crib" : "Play card"}
+            </button>
+          </>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
+    </main>
+  );
+}
+
+function Events({ g, rows = 2 }: { g: Game; rows?: number }) {
+  return (
+    <ol className="events" aria-live="polite">
+      {g.log.slice(-rows).map((e) => (
+        <li key={e.id}>
+          <b>{g.names[e.seat]}</b> {e.text}
+          {e.pts > 0 && <span className="pts">+{e.pts}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+type PanelProps = { g: Game; me: Seat; act: (a: Action) => void; busy?: boolean; error?: string | null; shared?: boolean };
+
+function Cut({ g, me, act, busy, error, shared }: PanelProps) {
+  const done = g.cuts[0] !== null && g.cuts[1] !== null;
+  const mine = actors(g).includes(me);
+  return (
+    <main className="table">
+      <Board game={g} />
+      <section className="panel">
+        <h1>{done ? `${g.names[g.dealer]} ${g.dealer === me && !shared ? "(you) " : ""}deals first` : "Cut for deal"}</h1>
+        <p>{done ? "Low card deals and gets the first crib." : "Low card deals. Aces are low."}</p>
+        <div className="cuts">
+          {([0, 1] as Seat[]).map((s) => (
+            <div key={s}>
+              {g.cuts[s] === null ? <span className="card back" role="img" aria-label="Not cut yet" /> : <PlayingCard card={g.cuts[s]!} />}
+              <small>{g.names[s]}</small>
+            </div>
+          ))}
+        </div>
+        <Events g={g} rows={1} />
+        <button type="button" className="primary" disabled={!mine || busy} onClick={() => act({ type: done ? "deal" : "cut" })}>
+          {mine ? (done ? "Deal" : shared ? `${g.names[me]}, cut` : "Cut the deck") : `Waiting for ${g.names[other(me)]}`}
+        </button>
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
+    </main>
+  );
+}
+
+function Count({ g, me, act, busy, error, shared }: PanelProps) {
+  const over = g.phase === "over";
+  const waiting = !shared && g.ready[me];
+  let headline = "Count the hands";
+  let detail = "";
+  if (over) {
+    const w = g.winner!;
+    const margin = g.scores[w] - g.scores[other(w)];
+    const loser = g.scores[other(w)];
+    headline = !shared && w === me ? "You win" : `${g.names[w]} wins`;
+    detail = `By ${margin}${loser <= 60 ? ", a double skunk" : loser <= 90 ? ", a skunk" : ""}. Games: ${g.names[0]} ${g.wins[0]}, ${g.names[1]} ${g.wins[1]}.`;
+  }
+  const nextDealer = over ? other(g.winner!) : other(g.dealer);
+  return (
+    <main className="table">
+      <Board game={g} />
+      <section className="panel counting">
+        <h1>{headline}</h1>
+        {detail && <p>{detail}</p>}
+        <Events g={g} rows={over ? 2 : 1} />
+        {g.shown.map((h) => (
+          <article key={`${h.seat}${h.crib}`} className={h.counted ? "" : "uncounted"}>
+            <header>
+              <h2>
+                {g.names[h.seat]}
+                {h.crib ? "’s crib" : ""}
+              </h2>
+              <b>{h.counted ? h.pts : "Not counted"}</b>
+            </header>
+            <div className="shown">
+              {h.cards.map((c) => (
+                <PlayingCard key={c} card={c} />
+              ))}
+              <span className="plus" aria-hidden="true">+</span>
+              <PlayingCard card={g.starter!} />
+            </div>
+            <p className="lines">
+              {h.lines.length ? h.lines.map((l) => <span key={l.label}>{l.label} <b className="pts">+{l.pts}</b></span>) : <span>No points</span>}
+            </p>
+          </article>
+        ))}
+        <button type="button" className="primary sticky" disabled={waiting || busy} onClick={() => act({ type: "ready" })}>
+          {waiting ? `Waiting for ${g.names[other(me)]}` : over ? "Play again" : shared ? `${g.names[nextDealer]} deals next` : "Next deal"}
+        </button>
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
+    </main>
+  );
+}
