@@ -10,6 +10,7 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [room, setRoom] = useState<SavedRoom | null>(null);
   const [local, setLocal] = useState<Game | null>(null);
+  const [cpu, setCpu] = useState<Game | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -17,6 +18,7 @@ export default function Home() {
     setName(device.name());
     setRoom(device.room());
     setLocal(device.local<Game>());
+    setCpu(device.cpu<Game>());
   }, []);
 
   async function enter(path: string, body: unknown) {
@@ -87,6 +89,14 @@ export default function Home() {
         {/* A full page load, so the offline copy is used when there is no signal. */}
         <a className="secondary" href="/local">
           {local ? `Continue ${local.names[0]} ${local.scores[0]}, ${local.names[1]} ${local.scores[1]}` : "Play on this phone"}
+        </a>
+      </section>
+
+      <section className="block">
+        <h2>Against the computer</h2>
+        <p>Also works with no signal.</p>
+        <a className="secondary" href="/cpu" onClick={() => name.trim() && device.setName(name.trim())}>
+          {cpu ? `Continue, you ${cpu.scores[0]}, computer ${cpu.scores[1]}` : "Play the computer"}
         </a>
       </section>
     </main>

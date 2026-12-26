@@ -1,6 +1,6 @@
-// Keeps the home page and one-phone games working with no signal.
-const CACHE = "cribbage-v1";
-const PAGES = ["/", "/local"];
+// Keeps the home page and one-phone and computer games working with no signal.
+const CACHE = "cribbage-v2";
+const PAGES = ["/", "/local", "/cpu"];
 
 async function savePage(path) {
   const res = await fetch(path, { cache: "no-store" });
@@ -17,7 +17,11 @@ self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(Promise.all(PAGES.map(savePage)));
 });
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil(
+  caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()),
+));
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);

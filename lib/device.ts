@@ -28,6 +28,8 @@ export const device = {
   },
   local: <T,>() => read<T>("local-game"),
   setLocal: (g: unknown) => write("local-game", g),
+  cpu: <T,>() => read<T>("cpu-game"),
+  setCpu: (g: unknown) => write("cpu-game", g),
 };
 
 export async function api<T>(path: string, body?: unknown, token?: string): Promise<T | null> {
