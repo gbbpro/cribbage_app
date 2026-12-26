@@ -1,8 +1,8 @@
 import { cardName, HIDDEN, rankLabel, suitLabel, suitOf, type Card } from "@/lib/engine";
 
-type Props = { card: Card; onClick?: () => void; raised?: boolean; dim?: boolean; disabled?: boolean; tag?: string };
+type Props = { card: Card; onClick?: () => void; raised?: boolean; dim?: boolean; disabled?: boolean };
 
-export default function PlayingCard({ card, onClick, raised, dim, disabled, tag }: Props) {
+export default function PlayingCard({ card, onClick, raised, dim, disabled }: Props) {
   if (card === HIDDEN) return <span className="card back" role="img" aria-label="Face-down card" />;
   const red = suitOf(card) === 1 || suitOf(card) === 2;
   const cls = `card${red ? " red" : ""}${raised ? " raised" : ""}${dim ? " dim" : ""}`;
@@ -10,7 +10,6 @@ export default function PlayingCard({ card, onClick, raised, dim, disabled, tag 
     <>
       <span className="rank">{rankLabel(card)}</span>
       <span className="suit">{suitLabel(card) + "\uFE0E"}</span>
-      {tag && <span className="tag">{tag}</span>}
     </>
   );
   return onClick ? (

@@ -21,14 +21,15 @@ type Props = {
 export default function Table({ game: g, me, act, busy, error, shared, covered, onUncover }: Props) {
   const [picked, setPicked] = useState<Card[]>([]);
   const them = other(me);
-  // The order cards were dragged into. Covers both hands when one phone is shared.
+  // The order cards were dragged into, kept until the next deal so the count
+  // starts from it. Covers both hands when one phone is shared.
   const [order, setOrder] = useState<Card[]>([]);
-  const dealt = g.phase === "discard" || g.phase === "play";
   useEffect(() => {
-    if (!dealt) setOrder([]);
-  }, [dealt]);
+    if (g.phase === "discard") setOrder([]);
+  }, [g.phase]);
   const place = (c: Card) => (order.includes(c) ? order.indexOf(c) : 99);
-  const mine = [...g.hands[me]].sort((a, b) => place(a) - place(b));
+  const arrange = (cards: Card[]) => [...cards].sort((a, b) => place(a) - place(b));
+  const mine = arrange(g.hands[me]);
   const myMove = actors(g).includes(me);
   // Ignore picks that no longer apply, such as cards already played.
   const sel = picked.filter((c) => mine.includes(c));
@@ -45,7 +46,7 @@ export default function Table({ game: g, me, act, busy, error, shared, covered, 
   };
 
   if (g.phase === "cut") return <Cut {...{ g, me, act: send, busy, error, shared }} />;
-  if (g.phase === "show" || g.phase === "over") return <Count {...{ g, me, act: send, busy, error, shared }} />;
+  if (g.phase === "show" || g.phase === "over") return <Count {...{ g, me, act: send, busy, error, shared, arrange }} />;
 
   const discarding = g.phase === "discard";
   const series = currentSeries(g);
@@ -104,7 +105,7 @@ export default function Table({ game: g, me, act, busy, error, shared, covered, 
         ) : (
           <>
             <p className="prompt" aria-live="polite">{prompt}</p>
-            <Hand cards={mine} onReorder={(cards) => setOrder([...cards, ...order.filter((c) => !cards.includes(c))])}>
+            <Hand className={`hand n${mine.length}`} cards={mine} onReorder={(cards) => setOrder([...cards, ...order.filter((c) => !cards.includes(c))])}>
               {(c) => {
                 const blocked = !discarding && !canPlay(g, me, c);
                 return (
@@ -170,12 +171,14 @@ function Cut({ g, me, act, busy, error, shared }: PanelProps) {
   );
 }
 
-function Count({ g, me, act, busy, error, shared }: PanelProps) {
+function Count({ g, me, act, busy, error, shared, arrange }: PanelProps & { arrange: (cards: Card[]) => Card[] }) {
   const over = g.phase === "over";
   const waiting = !shared && g.ready[me];
   const next = toCount(g);
   const myCount = next?.seat === me;
   const [tally, setTally] = useState(0);
+  // Dragged order of each row. Separate, because the starter is in all three.
+  const [rows, setRows] = useState<Record<number, Card[]>>({});
   let headline = "Count the hands";
   let detail = "";
   if (over) {
@@ -185,6 +188,7 @@ function Count({ g, me, act, busy, error, shared }: PanelProps) {
     headline = !shared && w === me ? "You win" : `${g.names[w]} wins`;
     detail = `By ${margin}${loser <= 60 ? ", a double skunk" : loser <= 90 ? ", a skunk" : ""}. Games: ${g.names[0]} ${g.wins[0]}, ${g.names[1]} ${g.wins[1]}.`;
   }
+  if (myCount) detail = "Drag cards to group them as you count.";
   const nextDealer = over ? other(g.winner!) : other(g.dealer);
   return (
     <main className="table">
@@ -193,7 +197,7 @@ function Count({ g, me, act, busy, error, shared }: PanelProps) {
         <h1>{headline}</h1>
         {detail && <p>{detail}</p>}
         <Events g={g} rows={over ? 2 : 1} />
-        {g.shown.map((h) => (
+        {g.shown.map((h, row) => (
           <article key={`${h.seat}${h.crib}`} className={h.counted ? "" : "uncounted"}>
             <header>
               <h2>
@@ -202,13 +206,27 @@ function Count({ g, me, act, busy, error, shared }: PanelProps) {
               </h2>
               <b>{h.counted ? pegged(h) : over ? "Not counted" : ""}</b>
             </header>
-            <div className="shown">
-              {(h.crib && h.claim === null && h !== next && !over ? h.cards.map(() => HIDDEN) : h.cards).map((c, i) => (
-                <PlayingCard key={c < 0 ? `x${i}` : c} card={c} />
-              ))}
-              <span className="plus" aria-hidden="true">+</span>
-              <PlayingCard card={g.starter!} />
-            </div>
+            {h.crib && h.claim === null && h !== next && !over ? (
+              <div className="shown">
+                {h.cards.map((_, i) => (
+                  <PlayingCard key={i} card={HIDDEN} />
+                ))}
+              </div>
+            ) : (
+              <Hand
+                className="shown"
+                focusable
+                cards={rows[row] ?? [...arrange(h.cards), g.starter!]}
+                onReorder={(cards) => setRows({ ...rows, [row]: cards })}
+              >
+                {(c) => (
+                  <>
+                    <PlayingCard card={c} />
+                    {c === g.starter && <small>Starter</small>}
+                  </>
+                )}
+              </Hand>
+            )}
             {h.claim === null && !over ? (
               h !== next ? null : myCount ? (
                 <div className="tally">

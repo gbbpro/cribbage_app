@@ -2,7 +2,14 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { Card } from "@/lib/engine";
 
-type Props = { cards: Card[]; onReorder: (cards: Card[]) => void; children: (card: Card) => ReactNode };
+type Props = {
+  className: string;
+  /** Set when the cards aren't buttons, so the arrow keys still have something to act on. */
+  focusable?: boolean;
+  cards: Card[]; 
+  onReorder: (cards: Card[]) => void;
+  children: (card: Card) => ReactNode;
+};
 type Drag = { from: number; to: number; dx: number; pitch: number };
 
 const moved = (cards: Card[], from: number, to: number) => {
@@ -12,7 +19,7 @@ const moved = (cards: Card[], from: number, to: number) => {
 };
 
 /** A row of cards that can be dragged, or moved with the arrow keys, into any order. */
-export default function Hand({ cards, onReorder, children }: Props) {
+export default function Hand({ className, focusable, cards, onReorder, children }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const start = useRef<{ id: number; x: number; from: number } | null>(null);
   const justDragged = useRef(false);
@@ -57,10 +64,11 @@ export default function Hand({ cards, onReorder, children }: Props) {
   };
 
   return (
-    <div ref={row} className={`hand n${cards.length}${drag ? " dragging" : ""}`}>
+    <div ref={row} className={`${className}${drag ? " dragging" : ""}`}>
       {cards.map((c, i) => (
         <div
           key={c}
+          tabIndex={focusable ? 0 : undefined}
           className={`slot${drag?.from === i ? " held" : ""}`}
           style={{ transform: shift(i) }}
           onPointerDown={(e) => down(e, i)}

@@ -148,9 +148,10 @@ input { width: 100%; height: 50px; padding: 0 14px; border: 1px solid var(--tabl
 .counting header { display: flex; justify-content: space-between; align-items: baseline; }
 .counting header b { font-size: 26px; line-height: 1; color: var(--go); }
 .uncounted header b { font-size: 16px; color: var(--soft); }
-.shown { display: flex; align-items: center; gap: 6px; }
-.shown .card { --w: 48px; }
-.plus { color: var(--soft); padding: 0 2px; }
+.shown { display: flex; align-items: flex-start; gap: 6px; }
+.shown .card { --w: 52px; }
+.shown .slot { flex-direction: column; align-items: center; gap: 3px; cursor: grab; border-radius: 6px; }
+.shown small { font-size: 13px; line-height: 1; }
 .lines { display: flex; flex-wrap: wrap; gap: 2px 16px; min-height: 23px; }
 .sticky { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); margin-top: auto; box-shadow: 0 0 0 8px var(--table); }
 
