@@ -10,6 +10,8 @@ The app deals, pegs, calls go, and counts hands and the crib. Low cut deals firs
 
 Switch on **Count our own** at the bottom of any game to count hands and the crib yourselves. You peg what you count: missed points are lost, and extra ones don't count. Points during play are still pegged for you.
 
+**Settings** changes the card back: a color, the house dog, or your own picture. It applies to that phone only, and your picture never leaves it.
+
 ## Run it
 
 ```bash

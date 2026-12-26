@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, device, type SavedRoom } from "@/lib/device";
 import type { Game } from "@/lib/engine";
+import Settings from "@/components/Settings";
 
 export default function Home() {
   const router = useRouter();
@@ -99,6 +100,8 @@ export default function Home() {
           {cpu ? `Continue, you ${cpu.scores[0]}, computer ${cpu.scores[1]}` : "Play the computer"}
         </a>
       </section>
+
+      <Settings className="quiet" />
     </main>
   );
 }

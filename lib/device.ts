@@ -7,11 +7,14 @@ const read = <T,>(k: string): T | null => {
     return null;
   }
 };
-const write = (k: string, v: unknown) => {
+/** False if it could not be saved. */
+const write = (k: string, v: unknown): boolean => {
   try {
     localStorage.setItem(k, JSON.stringify(v));
+    return true;
   } catch {
     // Private browsing or full storage: the game still works, it just won't be remembered.
+    return false;
   }
 };
 
@@ -26,6 +29,10 @@ export const device = {
     write("room", r);
     write(`room:${r.code}`, r);
   },
+  back: () => read<string>("card-back") ?? "dog",
+  setBack: (id: string) => write("card-back", id),
+  photo: () => read<string>("card-photo"),
+  setPhoto: (image: string) => write("card-photo", image),
   local: <T,>() => read<T>("local-game"),
   setLocal: (g: unknown) => write("local-game", g),
   cpu: <T,>() => read<T>("cpu-game"),
