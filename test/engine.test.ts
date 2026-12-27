@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actors, applyAction, canPlay, HIDDEN, newGame, other, randomInt, RuleError, scoreHand, scorePlay, viewFor, type Card, type Game, type Seat } from "../lib/engine.ts";
+import { actors, applyAction, canPlay, HIDDEN, newGame, other, pegsOf, randomInt, RuleError, scoreHand, scorePlay, viewFor, type Card, type Game, type Seat } from "../lib/engine.ts";
 
 const c = (s: string): Card => {
   const ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
@@ -221,4 +221,14 @@ test("muggins can win the game", () => {
 
 test("muggins does nothing unless players count their own", () => {
   assert.ok(rig("3S", "", { muggins: true }) && applyAction(rig("3S", "", { muggins: true }), 0, { type: "play", card: c("3S") }).shown.every((h) => h.counted && h.call === undefined));
+});
+
+test("peg colors can change any time, but not to the same color", () => {
+  let g = rig("3S 4S", "5S");
+  assert.deepEqual(pegsOf(g), ["red", "blue"]);
+  g = applyAction(g, 1, { type: "pegs", seat: 1, color: "gold" });
+  assert.deepEqual(pegsOf(g), ["red", "gold"]);
+  assert.equal(g.turn, 0);
+  assert.throws(() => applyAction(g, 0, { type: "pegs", seat: 0, color: "gold" }), /already has/);
+  for (const bad of [{ seat: 2, color: "red" }, { seat: 0, color: "url(x)" }]) assert.throws(() => applyAction(g, 0, { type: "pegs", ...bad } as never), RuleError);
 });

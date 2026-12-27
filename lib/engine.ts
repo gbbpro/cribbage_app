@@ -7,6 +7,9 @@ export type Card = number;
 export const HIDDEN: Card = -1;
 export const WIN = 121;
 
+export const PEG_COLORS = ["red", "blue", "green", "gold", "orange", "purple", "white", "black"] as const;
+export type PegColor = (typeof PEG_COLORS)[number];
+
 export type Phase = "cut" | "discard" | "play" | "show" | "over";
 export type ScoreLine = { label: string; pts: number };
 export type LogEntry = { id: number; seat: Seat; text: string; pts: number };
@@ -51,6 +54,8 @@ export type Game = {
   manual?: boolean;
   /** With manual on, the opponent can claim points a player missed. */
   muggins?: boolean;
+  /** Each player's peg color. Missing on older games. */
+  pegs?: [PegColor, PegColor];
 };
 
 export type Action =
@@ -61,7 +66,8 @@ export type Action =
   | { type: "ready" }
   | { type: "count"; pts: number }
   | { type: "call"; pts: number }
-  | { type: "manual" | "muggins"; on: boolean };
+  | { type: "manual" | "muggins"; on: boolean }
+  | { type: "pegs"; seat: Seat; color: PegColor };
 
 export class RuleError extends Error {}
 
@@ -305,6 +311,8 @@ function showHands(g: Game) {
   }
 }
 
+export const pegsOf = (g: Game): [PegColor, PegColor] => g.pegs ?? ["red", "blue"];
+
 /** The counted hand the opponent is checking for missed points, if any. */
 export const toCall = (g: Game): ShownHand | undefined => (g.phase === "show" ? g.shown.find((h) => h.call === null) : undefined);
 
@@ -346,6 +354,15 @@ export function applyAction(prev: Game, seat: Seat, action: Action): Game {
     const what = action.type === "manual" ? "counting by hand" : "muggins";
     if (action.on !== !!g[action.type]) note(g, seat, `turned ${action.on ? "on" : "off"} ${what}`);
     g[action.type] = action.on;
+    return g;
+  }
+  if (action.type === "pegs") {
+    const { seat: whose, color } = action;
+    if ((whose !== 0 && whose !== 1) || !PEG_COLORS.includes(color)) throw new RuleError("Pick a peg color.");
+    const pegs = pegsOf(g);
+    if (pegs[other(whose)] === color) throw new RuleError(`${g.names[other(whose)]} already has that color.`);
+    pegs[whose] = color;
+    g.pegs = pegs;
     return g;
   }
   if (!actors(g).includes(seat)) throw new RuleError("It's not your turn.");

@@ -48,7 +48,7 @@ export default function Cpu() {
     <>
       <Table game={viewFor(game, ME)} me={ME} act={act} error={error} />
       <Footer game={game} act={act}>
-        <button type="button" onClick={() => confirm("Start over? This clears the score and games won.") && save({ ...start(), manual: game.manual, muggins: game.muggins })}>
+        <button type="button" onClick={() => confirm("Start over? This clears the score and games won.") && save({ ...start(), manual: game.manual, muggins: game.muggins, pegs: game.pegs })}>
           Start over
         </button>
       </Footer>

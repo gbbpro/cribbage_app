@@ -2,7 +2,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { applyBack, backImage, COLORS, DOG, PHOTO } from "@/lib/backs";
 import { device } from "@/lib/device";
-import type { Action, Game } from "@/lib/engine";
+import { other, pegsOf, type Action, type Game, type Seat } from "@/lib/engine";
+import { applyBoard, applyTrack, BOARDS, useTrack } from "@/lib/look";
+import { PEGS } from "@/lib/pegs";
+import { TRACKS } from "@/lib/tracks";
 
 const FRAME = { w: 180, h: 252 };
 const SAVE_SCALE = 2.5;
@@ -14,12 +17,15 @@ export default function Settings({ className, rules }: { className?: string; rul
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [back, setBack] = useState(DOG);
+  const [board, setBoard] = useState("maple");
+  const track = useTrack();
   const [photo, setPhoto] = useState<string | null>(null);
   const [picture, setPicture] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const open = () => {
     setBack(device.back());
+    setBoard(device.board());
     setPhoto(device.photo());
     setPicture(null);
     setError(null);
@@ -87,9 +93,57 @@ export default function Settings({ className, rules }: { className?: string; rul
                 >
                   {rules.game.manual ? "Claim points the other player missed." : "Turn on “Count our own” to use this."}
                 </Switch>
-                <p>These change the game for both players.</p>
               </section>
             )}
+            {rules && (
+              <section>
+                <h2>Pegs</h2>
+                {([0, 1] as Seat[]).map((s) => (
+                  <Pegs key={s} seat={s} rules={rules} />
+                ))}
+                <p>Counting and peg colors change the game for both players.</p>
+              </section>
+            )}
+            <section>
+              <h2>Board</h2>
+              <div className="boards">
+                {BOARDS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    aria-pressed={board === b.id}
+                    onClick={() => {
+                      setBoard(b.id);
+                      device.setBoard(b.id);
+                      applyBoard(b.id);
+                    }}
+                  >
+                    <span className="wood" data-board={b.id} />
+                    {b.name}
+                  </button>
+                ))}
+              </div>
+              <div className="boards two">
+                {TRACKS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={track.id === t.id}
+                    onClick={() => {
+                      device.setTrack(t.id);
+                      applyTrack(t.id);
+                    }}
+                  >
+                    <svg className="wood" data-board={board} viewBox="0 0 375 124" aria-hidden="true">
+                      {t.lanes.map((d) => (
+                        <path key={d} d={d} className="shape" />
+                      ))}
+                    </svg>
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </section>
             <h2>Card back</h2>
             <div className="backs">
               {options.map((o) => (
@@ -113,13 +167,36 @@ export default function Settings({ className, rules }: { className?: string; rul
             <button type="button" className="secondary" onClick={() => file.current?.click()}>
               {photo ? "Change your picture" : "Use your own picture"}
             </button>
-            <p>Only this phone changes. Your picture stays on it and isn’t uploaded.</p>
+            <p>The board and card back only change on this phone. Your picture stays on it and isn’t uploaded.</p>
             {error && <p className="error" role="alert">{error}</p>}
-            <button type="button" className="primary" onClick={() => dialog.current?.close()}>Done</button>
+            <button type="button" className="primary done" onClick={() => dialog.current?.close()}>Done</button>
           </>
         )}
       </dialog>
     </>
+  );
+}
+
+function Pegs({ seat, rules }: { seat: Seat; rules: Rules }) {
+  const { game, act, busy } = rules;
+  const pegs = pegsOf(game);
+  return (
+    <div className="pegs" role="group" aria-label={`${game.names[seat]}’s pegs`}>
+      <span>{game.names[seat]}</span>
+      <div>
+        {PEGS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-label={c.name}
+            aria-pressed={pegs[seat] === c.id}
+            disabled={busy || pegs[other(seat)] === c.id}
+            onClick={() => act({ type: "pegs", seat, color: c.id })}
+            style={{ "--peg": c.fill, "--ring": c.ring } as CSSProperties}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 

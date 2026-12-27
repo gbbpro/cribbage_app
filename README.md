@@ -13,7 +13,7 @@ The app deals, pegs, calls go, and counts hands and the crib. Low cut deals firs
 - **Count our own:** count hands and the crib yourselves. You peg what you count: missed points are lost, and extra ones don't count. Points during play are still pegged for you.
 - **Muggins:** after each count, the other player can claim any points that were missed. The computer sometimes slips when this is on.
 
-Settings also changes the card back: a color, the house dog, or your own picture. It applies to that phone only, and your picture never leaves it.
+**Peg colors** are also shared by both players. The rest of Settings applies to one phone only: the board finish (maple, walnut, whitewash or slate), the track (winding or racetrack), and the card back: a color, the house dog, or your own picture. Your picture never leaves the phone.
 
 ## Run it
 
