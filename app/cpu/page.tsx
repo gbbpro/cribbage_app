@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { applyAction, newGame, toCount, viewFor, type Action, type Game } from "@/lib/engine";
+import { applyAction, newGame, toCall, toCount, viewFor, type Action, type Game } from "@/lib/engine";
 import { chooseAction } from "@/lib/cpu";
 import { device } from "@/lib/device";
 import Footer from "@/components/Footer";
@@ -23,7 +23,7 @@ export default function Cpu() {
 
   useEffect(() => {
     if (!game) return;
-    const counting = (game.phase === "show" || game.phase === "over") && !toCount(game);
+    const counting = (game.phase === "show" || game.phase === "over") && !toCount(game) && !toCall(game);
     // Let the person go first when cutting, and read the count at their own pace.
     if (counting && !game.ready[ME]) return;
     if (game.phase === "cut" && game.cuts[ME] === null) return;
@@ -48,7 +48,7 @@ export default function Cpu() {
     <>
       <Table game={viewFor(game, ME)} me={ME} act={act} error={error} />
       <Footer game={game} act={act}>
-        <button type="button" onClick={() => confirm("Start over? This clears the score and games won.") && save({ ...start(), manual: game.manual })}>
+        <button type="button" onClick={() => confirm("Start over? This clears the score and games won.") && save({ ...start(), manual: game.manual, muggins: game.muggins })}>
           Start over
         </button>
       </Footer>

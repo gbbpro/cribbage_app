@@ -185,3 +185,40 @@ test("either player can switch counting at any time", () => {
   assert.equal(g.turn, 0);
   assert.throws(() => applyAction(g, 0, { type: "manual", on: 1 } as never), RuleError);
 });
+
+test("muggins: the opponent takes missed points, and nothing is revealed first", () => {
+  let g = manualGame({ muggins: true }); // last card pegs 1 for seat 0
+  const worth = g.shown[0].pts;
+  g = applyAction(g, 0, { type: "count", pts: worth - 2 });
+  assert.deepEqual(actors(g), [1]);
+  for (const seat of [0, 1] as Seat[]) {
+    const v = viewFor(g, seat);
+    assert.equal(v.shown[0].pts, worth - 2);
+    assert.deepEqual(v.shown[0].lines, []);
+    assert.ok(v.shown[2].cards.every((x) => x === HIDDEN));
+  }
+  assert.throws(() => applyAction(g, 1, { type: "count", pts: 0 }), RuleError);
+  assert.throws(() => applyAction(g, 1, { type: "ready" }), RuleError);
+  g = applyAction(g, 1, { type: "call", pts: 5 });
+  assert.deepEqual(g.scores, [1 + worth - 2, 2], "only what was really missed");
+  assert.equal(viewFor(g, 0).shown[0].pts, worth);
+  assert.deepEqual(actors(g), [1]);
+  assert.throws(() => applyAction(g, 0, { type: "call", pts: 1 }), RuleError);
+});
+
+test("muggins asks after a perfect count but not after counting too many", () => {
+  const g = manualGame({ muggins: true });
+  assert.equal(applyAction(g, 0, { type: "count", pts: g.shown[0].pts }).shown[0].call, null);
+  assert.equal(applyAction(g, 0, { type: "count", pts: 29 }).shown[0].call, undefined);
+});
+
+test("muggins can win the game", () => {
+  let g = manualGame({ muggins: true, scores: [0, 119] });
+  g = applyAction(applyAction(g, 0, { type: "count", pts: 0 }), 1, { type: "call", pts: 2 });
+  assert.equal(g.winner, 1);
+  assert.equal(g.phase, "over");
+});
+
+test("muggins does nothing unless players count their own", () => {
+  assert.ok(rig("3S", "", { muggins: true }) && applyAction(rig("3S", "", { muggins: true }), 0, { type: "play", card: c("3S") }).shown.every((h) => h.counted && h.call === undefined));
+});

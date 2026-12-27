@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { actors, canPlay, currentSeries, HIDDEN, other, pegged, seriesCount, toCount, type Action, type Card, type Game, type Seat } from "@/lib/engine";
+import { useEffect, useState, type ReactNode } from "react";
+import { actors, canPlay, currentSeries, HIDDEN, other, pegged, seriesCount, taken, toCall, toCount, type Action, type Card, type Game, type Seat } from "@/lib/engine";
 import Board from "./Board";
 import Hand from "./Hand";
 import PlayingCard from "./PlayingCard";
@@ -175,8 +175,21 @@ function Count({ g, me, act, busy, error, shared, arrange }: PanelProps & { arra
   const over = g.phase === "over";
   const waiting = !shared && g.ready[me];
   const next = toCount(g);
-  const myCount = next?.seat === me;
+  const checking = toCall(g);
+  const active = checking ?? next;
+  // Whoever has to tap in a number now: the counter, or their opponent for muggins.
+  const enterer = checking ? other(checking.seat) : next?.seat;
+  const entering = enterer === me;
   const [tally, setTally] = useState(0);
+  // Buttons rest briefly when the step changes, so a double tap can't peg the
+  // next hand or skip past the result.
+  const step = g.shown.filter((h) => h.counted).length * 2 - (checking ? 1 : 0);
+  const [restedAt, setRestedAt] = useState(-1);
+  useEffect(() => {
+    const timer = setTimeout(() => setRestedAt(step), 700);
+    return () => clearTimeout(timer);
+  }, [step]);
+  const resting = restedAt !== step;
   // Dragged order of each row. Separate, because the starter is in all three.
   const [rows, setRows] = useState<Record<number, Card[]>>({});
   let headline = "Count the hands";
@@ -188,7 +201,7 @@ function Count({ g, me, act, busy, error, shared, arrange }: PanelProps & { arra
     headline = !shared && w === me ? "You win" : `${g.names[w]} wins`;
     detail = `By ${margin}${loser <= 60 ? ", a double skunk" : loser <= 90 ? ", a skunk" : ""}. Games: ${g.names[0]} ${g.wins[0]}, ${g.names[1]} ${g.wins[1]}.`;
   }
-  if (myCount) detail = "Drag cards to group them as you count.";
+  if (entering) detail = "Drag cards to group them as you count.";
   const nextDealer = over ? other(g.winner!) : other(g.dealer);
   return (
     <main className="table">
@@ -228,27 +241,34 @@ function Count({ g, me, act, busy, error, shared, arrange }: PanelProps & { arra
               </Hand>
             )}
             {h.claim === null && !over ? (
-              h !== next ? null : myCount ? (
-                <div className="tally">
-                  <p>
-                    {shared ? `${g.names[me]}, count` : "Count"} {h.crib ? "the crib" : "your hand"}
-                    <output>{tally}</output>
-                  </p>
-                  <div>
-                    {[-1, 1, 2, 3, 4, 5].map((n) => (
-                      <button key={n} type="button" disabled={busy} onClick={() => setTally(Math.max(0, Math.min(29, tally + n)))} aria-label={n < 0 ? "Take off 1" : `Add ${n}`}>
-                        {n < 0 ? "-1" : `+${n}`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              h !== next ? null : entering ? (
+                <Tally value={tally} onChange={setTally} busy={busy}>
+                  {shared ? `${g.names[me]}, count` : "Count"} {h.crib ? "the crib" : "your hand"}
+                </Tally>
               ) : (
                 <p className="lines">{g.names[h.seat]} is counting</p>
               )
+            ) : h === checking ? (
+              <>
+                <p>Counted {h.claim}</p>
+                {entering ? (
+                  <Tally value={tally} onChange={setTally} busy={busy}>
+                    {shared ? `${g.names[me]}, did` : "Did"} {g.names[h.seat]} miss any?
+                  </Tally>
+                ) : (
+                  <p className="lines">{g.names[other(h.seat)]} is checking for missed points</p>
+                )}
+              </>
             ) : (
               <>
                 {typeof h.claim === "number" && h.claim !== h.pts && (
                   <p>{h.claim < h.pts ? `Counted ${h.claim}, missed ${h.pts - h.claim}` : `Counted ${h.claim}, but it’s worth ${h.pts}`}</p>
+                )}
+                {!!h.call && (
+                  <p>
+                    {g.names[other(h.seat)]} called muggins{taken(h) ? "" : ", but nothing was missed"}
+                    {taken(h) > 0 && <b className="pts">+{taken(h)}</b>}
+                  </p>
                 )}
                 <p className="lines">
                   {h.lines.length ? h.lines.map((l) => <span key={l.label}>{l.label} <b className="pts">+{l.pts}</b></span>) : <span>No points</span>}
@@ -257,19 +277,45 @@ function Count({ g, me, act, busy, error, shared, arrange }: PanelProps & { arra
             )}
           </article>
         ))}
-        <button
-          type="button"
-          className="primary sticky"
-          disabled={waiting || busy || (!!next && !myCount)}
-          onClick={() => {
-            act(next ? { type: "count", pts: tally } : { type: "ready" });
-            setTally(0);
-          }}
-        >
-          {next ? (myCount ? `Peg ${tally}` : `Waiting for ${g.names[next.seat]}`) : waiting ? `Waiting for ${g.names[other(me)]}` : over ? "Play again" : shared ? `${g.names[nextDealer]} deals next` : "Next deal"}
-        </button>
+        <div className="bar">
+          {active && entering ? (
+            <button
+              type="button"
+              className="primary small"
+              disabled={busy || resting}
+              onClick={() => {
+                act({ type: checking ? "call" : "count", pts: tally });
+                setTally(0);
+              }}
+            >
+              {checking ? (tally ? `Muggins ${tally}` : "None missed") : `Peg ${tally}`}
+            </button>
+          ) : (
+            <button type="button" className="primary" disabled={!!active || waiting || busy || resting} onClick={() => act({ type: "ready" })}>
+              {active ? `Waiting for ${g.names[enterer!]}` : waiting ? `Waiting for ${g.names[other(me)]}` : over ? "Play again" : shared ? `${g.names[nextDealer]} deals next` : "Next deal"}
+            </button>
+          )}
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
     </main>
+  );
+}
+
+function Tally({ value, onChange, busy, children }: { value: number; onChange: (n: number) => void; busy?: boolean; children: ReactNode }) {
+  return (
+    <div className="tally">
+      <p>
+        <span>{children}</span>
+        <output>{value}</output>
+      </p>
+      <div>
+        {[-1, 1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" disabled={busy} onClick={() => onChange(Math.max(0, Math.min(29, value + n)))} aria-label={n < 0 ? "Take off 1" : `Add ${n}`}>
+            {n < 0 ? "-1" : `+${n}`}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

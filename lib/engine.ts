@@ -20,6 +20,8 @@ export type ShownHand = {
   counted: boolean;
   /** Counting by hand: what the player said, or null until they say it. */
   claim?: number | null;
+  /** Muggins: points the opponent says were missed, or null until they decide. */
+  call?: number | null;
 };
 
 export type Game = {
@@ -47,6 +49,8 @@ export type Game = {
   nextLogId: number;
   /** Players count their own hands. Missing on games saved before this existed. */
   manual?: boolean;
+  /** With manual on, the opponent can claim points a player missed. */
+  muggins?: boolean;
 };
 
 export type Action =
@@ -56,7 +60,8 @@ export type Action =
   | { type: "play"; card: Card }
   | { type: "ready" }
   | { type: "count"; pts: number }
-  | { type: "manual"; on: boolean };
+  | { type: "call"; pts: number }
+  | { type: "manual" | "muggins"; on: boolean };
 
 export class RuleError extends Error {}
 
@@ -300,11 +305,18 @@ function showHands(g: Game) {
   }
 }
 
+/** The counted hand the opponent is checking for missed points, if any. */
+export const toCall = (g: Game): ShownHand | undefined => (g.phase === "show" ? g.shown.find((h) => h.call === null) : undefined);
+
 /** The hand waiting for its owner to count it, if any. */
-export const toCount = (g: Game): ShownHand | undefined => (g.phase === "show" ? g.shown.find((h) => h.claim === null) : undefined);
+export const toCount = (g: Game): ShownHand | undefined =>
+  g.phase === "show" && !toCall(g) ? g.shown.find((h) => h.claim === null) : undefined;
 
 /** Points actually pegged: missed points are lost, extra ones don't count. */
 export const pegged = (h: ShownHand) => Math.min(h.pts, h.claim ?? h.pts);
+
+/** Points the opponent took by calling muggins. */
+export const taken = (h: ShownHand) => Math.min(h.call ?? 0, h.pts - pegged(h));
 
 /** Seats that can act now. */
 export function actors(g: Game): Seat[] {
@@ -317,6 +329,8 @@ export function actors(g: Game): Seat[] {
     case "play":
       return [g.turn];
     default: {
+      const checking = toCall(g);
+      if (checking) return [other(checking.seat)];
       const next = toCount(g);
       return next ? [next.seat] : ([0, 1] as Seat[]).filter((s) => !g.ready[s]);
     }
@@ -327,10 +341,11 @@ export function applyAction(prev: Game, seat: Seat, action: Action): Game {
   const g = structuredClone(prev);
   // A shared setting, so either player can change it at any time. It applies
   // from the next time hands are counted.
-  if (action.type === "manual") {
+  if (action.type === "manual" || action.type === "muggins") {
     if (typeof action.on !== "boolean") throw new RuleError("You can't do that right now.");
-    if (action.on !== !!g.manual) note(g, seat, action.on ? "turned on counting by hand" : "turned off counting by hand");
-    g.manual = action.on;
+    const what = action.type === "manual" ? "counting by hand" : "muggins";
+    if (action.on !== !!g[action.type]) note(g, seat, `turned ${action.on ? "on" : "off"} ${what}`);
+    g[action.type] = action.on;
     return g;
   }
   if (!actors(g).includes(seat)) throw new RuleError("It's not your turn.");
@@ -367,7 +382,15 @@ export function applyAction(prev: Game, seat: Seat, action: Action): Game {
     h.claim = pts;
     h.counted = true;
     peg(g, seat, pegged(h));
-  } else if (action.type === "ready" && !toCount(g) && (g.phase === "show" || g.phase === "over")) {
+    // Asked even when nothing was missed, so being asked gives nothing away.
+    if (g.manual && g.muggins && g.winner === null && pts <= h.pts) h.call = null;
+  } else if (action.type === "call" && toCall(g)) {
+    const { pts } = action;
+    if (!Number.isInteger(pts) || pts < 0 || pts > 29) throw new RuleError("A hand is worth 0 to 29.");
+    const h = toCall(g)!;
+    h.call = pts;
+    peg(g, seat, taken(h));
+  } else if (action.type === "ready" && !toCount(g) && !toCall(g) && (g.phase === "show" || g.phase === "over")) {
     g.ready[seat] = true;
     if (g.ready[0] && g.ready[1]) {
       if (g.phase === "over") {
@@ -398,12 +421,16 @@ export function viewFor(g: Game, seat: Seat): Game {
   v.crib = hide(v.crib);
   // Don't give away the answer, or turn the crib over, before it's counted.
   const next = toCount(v);
-  if (next)
-    for (const h of v.shown)
+  if (v.phase === "show")
+    for (const h of v.shown) {
       if (h.claim === null) {
         h.lines = [];
         h.pts = 0;
         if (h !== next && h.crib) h.cards = hide(h.cards);
+      } else if (h.call === null) {
+        h.lines = [];
+        h.pts = h.claim!;
       }
+    }
   return v;
 }

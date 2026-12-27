@@ -1,4 +1,4 @@
-import { actors, canPlay, currentSeries, other, rankOf, scoreHand, scorePlay, seriesCount, toCount, valueOf, type Action, type Card, type Game, type Seat } from "./engine.ts";
+import { actors, canPlay, currentSeries, other, rankOf, scoreHand, scorePlay, seriesCount, toCall, toCount, valueOf, type Action, type Card, type Game, type Seat, type ShownHand } from "./engine.ts";
 
 // The computer player. Always pass it viewFor(game, seat), never the full
 // game, so it can only reason about cards a person in its seat could see.
@@ -73,8 +73,15 @@ export function chooseAction(g: Game, seat: Seat): Action | null {
     case "play":
       return { type: "play", card: choosePlay(g, seat) };
     default: {
+      const worth = (h: ShownHand) => scoreHand(h.cards, g.starter!, h.crib);
+      const checking = toCall(g);
+      if (checking) return { type: "call", pts: Math.max(0, points(worth(checking)) - checking.claim!) };
       const h = toCount(g);
-      return h ? { type: "count", pts: points(scoreHand(h.cards, g.starter!, h.crib)) } : { type: "ready" };
+      if (!h) return { type: "ready" };
+      const lines = worth(h);
+      // Muggins would be pointless against a perfect counter, so it slips sometimes.
+      if (g.manual && g.muggins && lines.length > 1 && Math.random() < 0.25) lines.pop();
+      return { type: "count", pts: points(lines) };
     }
   }
 }

@@ -1,12 +1,16 @@
 "use client";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { applyBack, backImage, COLORS, DOG, PHOTO } from "@/lib/backs";
 import { device } from "@/lib/device";
+import type { Action, Game } from "@/lib/engine";
 
 const FRAME = { w: 180, h: 252 };
 const SAVE_SCALE = 2.5;
 
-export default function Settings({ className }: { className?: string }) {
+/** Rules belong to a game, so they only show while one is open. */
+type Rules = { game: Game; act: (a: Action) => void; busy?: boolean };
+
+export default function Settings({ className, rules }: { className?: string; rules?: Rules }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [back, setBack] = useState(DOG);
@@ -69,6 +73,23 @@ export default function Settings({ className }: { className?: string }) {
           <Crop picture={picture} onUse={useCrop} onCancel={closeCrop} />
         ) : (
           <>
+            {rules && (
+              <section>
+                <h2>Counting</h2>
+                <Switch on={!!rules.game.manual} busy={rules.busy} onChange={(on) => rules.act({ type: "manual", on })} label="Count our own">
+                  You each count your own hands and crib.
+                </Switch>
+                <Switch
+                  on={!!rules.game.manual && !!rules.game.muggins}
+                  busy={rules.busy || !rules.game.manual}
+                  onChange={(on) => rules.act({ type: "muggins", on })}
+                  label="Muggins"
+                >
+                  {rules.game.manual ? "Claim points the other player missed." : "Turn on “Count our own” to use this."}
+                </Switch>
+                <p>These change the game for both players.</p>
+              </section>
+            )}
             <h2>Card back</h2>
             <div className="backs">
               {options.map((o) => (
@@ -99,6 +120,34 @@ export default function Settings({ className }: { className?: string }) {
         )}
       </dialog>
     </>
+  );
+}
+
+function Switch({ on, busy, label, children, onChange }: { on: boolean; busy?: boolean; label: string; children: ReactNode; onChange: (on: boolean) => void }) {
+  // Show the change at once, then go back to the game's own value when the
+  // server has answered (or the request failed).
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!busy) setWanted(null);
+  }, [busy, on]);
+  return (
+    <label className="switch">
+      <span>
+        {label}
+        <small>{children}</small>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        checked={wanted ?? on}
+        disabled={busy}
+        onChange={(e) => {
+          setWanted(e.target.checked);
+          onChange(e.target.checked);
+        }}
+      />
+    </label>
   );
 }
 
