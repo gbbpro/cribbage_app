@@ -1,0 +1,33 @@
+/* Every color and font in the app. */
+:root {
+  --table: #263a56;
+  --table-deep: #1b2b42;
+  --table-line: #40587a;
+  --field-line: #7f95b5;
+  --text: #f2f5fa;
+  --soft: #b9c7dc;
+  --maple: #dcae6e;
+  --burn: #3d2410;
+  --red: #c3272b;
+  --card: #fdfdfb;
+  --card-ink: #17191d;
+  --card-dim: #c3c9d2;
+  --go: #ffd05c;
+  --go-ink: #2a1d00;
+  --alert: #ffc2b5;
+  --cover-ink: #fdfdfb;
+  --shade-soft: rgb(0 0 0 / 0.25);
+  --shade: rgb(0 0 0 / 0.3);
+  --scrim: rgb(0 0 0 / 0.6);
+  --font-body: var(--slab), Georgia, serif;
+  --font-suit: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif;
+  --back: url("/backs/dog.jpg");
+  --cover: linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.5)), url("/backs/dog.jpg");
+  color-scheme: dark;
+}
+
+/* Board finishes. data-board is set on the page for the chosen board, and on each sample in Settings. */
+:root, [data-board="maple"] { --wood: #dcae6e; --edge: #b98847; --ink: #3d2410; --ink-soft: #5b3a1a; --hole: #3d2410; --grain: rgb(120 70 20 / 0.07); --mix: #fff; --tint: 0%; --lane: 0.24; }
+[data-board="walnut"] { --wood: #6b452c; --edge: #44291a; --ink: #fbeedb; --ink-soft: #ecd3b3; --hole: #1f1008; --grain: rgb(30 12 0 / 0.16); --mix: #fff; --tint: 45%; --lane: 0.42; }
+[data-board="white"] { --wood: #ebe6da; --edge: #c4bba8; --ink: #2b2924; --ink-soft: #5a564c; --hole: #4a463d; --grain: rgb(90 80 60 / 0.09); --mix: #000; --tint: 25%; --lane: 0.24; }
+[data-board="slate"] { --wood: #4a5159; --edge: #2d3238; --ink: #f4f6f8; --ink-soft: #d3d9df; --hole: #15181b; --grain: transparent; --mix: #fff; --tint: 45%; --lane: 0.42; }

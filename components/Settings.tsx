@@ -169,7 +169,9 @@ export default function Settings({ className, rules }: { className?: string; rul
             </button>
             <p>The board and card back only change on this phone. Your picture stays on it and isn’t uploaded.</p>
             {error && <p className="error" role="alert">{error}</p>}
-            <button type="button" className="primary done" onClick={() => dialog.current?.close()}>Done</button>
+            <div className="done">
+              <button type="button" className="primary" onClick={() => dialog.current?.close()}>Done</button>
+            </div>
           </>
         )}
       </dialog>

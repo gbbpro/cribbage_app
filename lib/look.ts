@@ -3,7 +3,7 @@ import { applySavedBack } from "./backs";
 import { device } from "./device";
 import { trackById } from "./tracks";
 
-// How this phone draws the table. Colors for each board are in globals.css.
+// How this phone draws the table. Colors for each board are in tokens.css.
 export const BOARDS = [
   { id: "maple", name: "Maple" },
   { id: "walnut", name: "Walnut" },

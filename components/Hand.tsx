@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import type { Card } from "@/lib/engine";
+import { cardName, type Card } from "@/lib/engine";
 
 type Props = {
   className: string;
@@ -69,6 +69,8 @@ export default function Hand({ className, focusable, cards, onReorder, children 
         <div
           key={c}
           tabIndex={focusable ? 0 : undefined}
+          role={focusable ? "group" : undefined}
+          aria-label={focusable ? `${cardName(c)}, left and right arrow keys move it` : undefined}
           className={`slot${drag?.from === i ? " held" : ""}`}
           style={{ transform: shift(i) }}
           onPointerDown={(e) => down(e, i)}

@@ -46,7 +46,7 @@ const winding: Track = {
   },
   lanes: [windingLane(0), windingLane(1)],
   finish: [LEFT - 16, rowY(3)],
-  skunk: { line: [RIGHT + 5, rowY(3) - 11, RIGHT + 5, rowY(3) + 11], label: [RIGHT + 9, rowY(3) + 16] },
+  skunk: { line: [RIGHT + 5, rowY(3) - 11, RIGHT + 5, rowY(3) + 11], label: [RIGHT + 2, rowY(3) + 21] },
 };
 
 // ---------- Racetrack: once around the edge, then spiraling in ----------
