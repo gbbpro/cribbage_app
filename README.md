@@ -28,6 +28,8 @@ npm run dev
 
 Import the repo in Vercel. One-phone games work immediately. For two-phone games, open the project's **Storage** tab, create a Redis database (a free plan is plenty), connect it to the project with the prefix `CRIBBAGE_STORAGE`, and redeploy. The app reads `CRIBBAGE_STORAGE_REDIS_URL`, or plain `REDIS_URL`. Games are kept for 90 days after the last move.
 
+Vercel publishes the live site from the `main` branch. Pushes to any other branch get a preview.
+
 ## Layout
 
 - `lib/engine.ts`: all rules and scoring, shared by server and browser
