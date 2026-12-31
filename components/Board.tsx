@@ -19,15 +19,13 @@ export default function Board({ game }: { game: Game }) {
         {SEATS.map((s) => (
           <div key={s} className="plate" style={colors(s)}>
             <span className="swatch" />
-            <span className="who">
-              {names[s]}
-              <small>{phase !== "cut" && phase !== "over" && dealer === s ? "Dealer" : ""}</small>
-            </span>
+            <span className="who">{names[s]}</span>
+            <small>{phase !== "cut" && phase !== "over" && dealer === s ? "Dealer" : ""}</small>
             <b>{scores[s]}</b>
           </div>
         ))}
       </div>
-      <svg viewBox="0 0 375 124" aria-hidden="true">
+      <svg viewBox="0 0 375 131" aria-hidden="true">
         {SEATS.map((s) => (
           <path key={s} d={track.lanes[s]} className="track" style={colors(s)} />
         ))}

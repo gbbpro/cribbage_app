@@ -106,14 +106,17 @@ export default function Online({ code }: { code: string }) {
 
   async function invite() {
     const url = `${location.origin}/g/${code}`;
+    if (navigator.share) {
+      // Closing the share sheet rejects too; the code is still on screen.
+      await navigator.share({ title: "Cribbage", text: `Join my cribbage game: ${code}`, url }).catch(() => {});
+      return;
+    }
     try {
-      if (navigator.share) await navigator.share({ title: "Cribbage", text: `Join my cribbage game: ${code}`, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-      }
+      await navigator.clipboard.writeText(url);
+      setError(null);
+      setCopied(true);
     } catch {
-      // Closing the share sheet lands here; the code is still on screen.
+      setError("Couldn’t copy the link. Read out the code instead.");
     }
   }
 
@@ -164,6 +167,7 @@ export default function Online({ code }: { code: string }) {
         <p>Send the link, or read out this code. The game starts as soon as they join.</p>
         <p className="code">{code}</p>
         <button type="button" className="primary" onClick={invite}>{copied ? "Link copied" : "Send link"}</button>
+        {error && <p className="error" role="alert">{error}</p>}
         <a className="quiet" href="/">Home</a>
       </main>
     );
